@@ -1,0 +1,4 @@
+# E2Eテスト用。バックエンド本体の依存は backend/requirements.txt。
+# ブラウザ本体は別途 `python -m playwright install chromium` が必要。
+playwright
+pytest
