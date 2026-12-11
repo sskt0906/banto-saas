@@ -113,7 +113,18 @@ class FrontHandler(SimpleHTTPRequestHandler):
 
 
 @pytest.fixture(scope="session")
-def app_server():
+def frontend_build():
+    if not (FRONTEND / "node_modules").is_dir():
+        pytest.fail("frontend/node_modules がありません。先に frontend で npm install してください。")
+    build = subprocess.run(["npm", "run", "build"], cwd=FRONTEND,
+                           capture_output=True, text=True)
+    if build.returncode != 0:
+        raise RuntimeError(f"フロントエンドのビルドに失敗しました:\n{build.stdout}\n{build.stderr}")
+    yield
+
+
+@pytest.fixture()
+def app_server(frontend_build):
     if not (FRONTEND / "node_modules").is_dir():
         pytest.fail("frontend/node_modules がありません。先に frontend で npm install してください。")
 
@@ -130,12 +141,6 @@ def app_server():
     backend_proc = None
     front_server = None
     try:
-        # フロントエンドをビルドする（型チェック込み）
-        build = subprocess.run(["npm", "run", "build"], cwd=FRONTEND,
-                               capture_output=True, text=True)
-        if build.returncode != 0:
-            raise RuntimeError(f"フロントエンドのビルドに失敗しました:\n{build.stdout}\n{build.stderr}")
-
         # 種データを一時DBへ入れる。出力にはAPIキーが含まれるため表示しない。
         seed = subprocess.run([sys.executable, "-m", "app.seed"], cwd=BACKEND, env=env,
                               capture_output=True, text=True)

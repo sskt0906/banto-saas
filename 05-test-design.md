@@ -18,10 +18,10 @@
 | 単体（検品の純粋関数） | 46件 | 全合格 | `backend/tests/test_checker.py`、`test_checker_extra.py` |
 | 結合（API＋DB＋状態遷移、FastAPI TestClient） | 845件 | 全合格 | `backend/tests/test_*.py`（上記以外。入力値390件、境界値122件、非機能35件を含む） |
 | 画面（Vitest、モックfetch） | 63件 | 全合格 | `frontend/src/App.test.tsx` |
-| E2E（Playwright、実サーバー） | 6件 | 全合格 | `e2e/test_e2e.py`、`e2e/test_e2e_nonfunctional.py` |
+| E2E（Playwright、実サーバー） | 9件 | 全合格 | `e2e/test_e2e.py`、`e2e/test_e2e_nonfunctional.py`、`e2e/test_a11y.py` |
 | `e2e/test_e2e_nonfunctional.py` | E2E | 3 | TC-106〜TC-108 |
 | 型チェックとビルド | — | 成功 | `frontend` で `npm run build` |
-| 合計 | **960件** | **全合格** | CI定義は `.github/workflows/ci.yml`（GitHub実行は未実施） |
+| 合計 | **963件** | **全合格** | CIは `.github/workflows/ci.yml`（backend／backend-postgres／frontend／e2e×3ブラウザ） |
 
 観点は第3章のTC-001〜TC-072と、第10〜12章のTC-073〜TC-108の
 合計108観点であり、全観点に自動テストが対応する
@@ -277,13 +277,13 @@ API全経路（29経路）は、全て少なくとも1件の自動テストが�
 
 | 観点 | 理由 |
 |---|---|
-| PostgreSQL実機での動作 | 接続文字列の切替のみ用意。実機検証は未実施であり、SQLiteで全テストを通す |
-| 同時実行の複数プロセス／PostgreSQL実並行 | 単一プロセス＋SQLiteで並行提出・並行判子等を自動化済み（TC-100）。複数プロセスとPostgreSQLでの実並行は未検証 |
+| PostgreSQL実機での動作 | 実施済み（2026-12-11）。PostgreSQL 16.2実機でバックエンド891件（単体46＋結合845）全合格。CIでもpostgres:16サービスで同スイートを実行する |
+| 同時実行の複数プロセス | 単一プロセスで並行提出・並行判子等を自動化済み（TC-100）であり、PostgreSQL実機でも同スイートが合格。複数プロセス構成での実並行は未検証 |
 | 公開デモの閲覧者ごとの隔離 | 未実装のため、テスト対象がない |
 | 実メール送信、会計、決済、課金、源泉徴収、適格請求書 | 仕様外。画面とREADMEに弱点として明記する表示だけを画面テストで確認 |
 | 実LLMの生成品質 | システム外の担当であり、判定は決定論的。対象にしない |
-| ブラウザの種類（Chromium以外） | E2EはChromiumのみ。他ブラウザは未検証 |
-| 実スクリーンリーダーでの読み上げ、色コントラスト比の数値、200%ズーム | ラベル・role・キーボード操作は自動化済み（TC-106、TC-107）。実機の読み上げと数値測定は未実施 |
+| ブラウザの種類 | Firefox（162.0）でE2E全件合格（2026-12-11、ローカル）。WebKitはローカル環境に依存ライブラリが無く、GitHub CIのmatrixで実行する |
+| 実スクリーンリーダーでの読み上げ、200%ズーム | 実スクリーンリーダーは未実施（この環境にOrca等と表示装置が無い）。代替としてaxe-core（WCAG 2A/AA、コントラスト含む）違反0件、aria snapshot、見出し順、Tabフォーカス到達、タッチターゲット44px以上を `e2e/test_a11y.py` で自動化済み。読み上げそのものの確認とは区別する |
 | 契約条件候補の同時追加の競合 | JSON配列への追記であり、競合で後勝ち上書きになり得る。既知の制約として残す |
 | 回数制限の複数プロセス共有、chunked送信の本文サイズ制限 | 制限はプロセス内メモリとContent-Length基準であり、複数プロセス・chunkedでは効かない |
 | 性能のSLA保証 | スモーク上限と実測は自動化済み（TC-097、TC-108）。本番負荷での保証は対象外であり、上限は回帰検知のための緩い値である |
@@ -302,8 +302,9 @@ cd frontend && npm test                # 画面
 前提は、`.venv` に `backend/requirements.txt` と
 `e2e/requirements-e2e.txt` が入り、frontendで `npm install` 済み、
 `playwright install chromium` 済みであること。
-CI（`.github/workflows/ci.yml`）は、backend、frontend、e2e の3ジョブで
-全テストを実行する定義である。GitHub上での実行は未実施である。
+CI（`.github/workflows/ci.yml`）は、backend（SQLite）、
+backend-postgres（PostgreSQL 16）、frontend、e2e（Chromium／Firefox／WebKitの
+matrix）の各ジョブで全テストを実行する。
 
 一時DBと一時パスワードはテスト内に閉じ、終了後に削除される。
 秘密情報はリポジトリに残さない。
@@ -378,7 +379,7 @@ CI（`.github/workflows/ci.yml`）は、backend、frontend、e2e の3ジョブ�
 
 保守性と把握可能性（画面3つ、機能8つ、テーブル6つ、作成者が全体を
 5分で説明できる大きさ）は、数値で測る対象ではなく設計の制約として守る。
-互換性はChromiumのみ検証し、他ブラウザは未検証である（第8章）。
+互換性はChromiumとFirefoxをローカルで、WebKitをGitHub CIで検証する（第8章）。
 
 非機能の点検で見つけ、修正した不具合は次のとおりである。
 
